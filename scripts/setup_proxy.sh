@@ -20,10 +20,12 @@ fi
 command -v curl &>/dev/null && COMMAND="curl -so" || command -v wget &>/dev/null && COMMAND="wget -qO" || { red "Error: neither curl nor wget found, please install one of them." >&2; exit 1; }
 
 echo "[INFO] 获取 sing-box 最新版本..."
-latest_version=$(curl -s "https://api.github.com/repos/SagerNet/sing-box/releases" | jq -r '[.[] | select(.prerelease==false)][0].tag_name | sub("^v"; "")')
+# 用 /releases/latest（只返回正式版，无需再过滤 prerelease）；API 被限流或失败时
+# curl -f 非零退出，|| true 兜住 set -e，下面的空值判断再落到固定版本。
+latest_version=$(curl -fsSL --max-time 20 "https://api.github.com/repos/SagerNet/sing-box/releases/latest" 2>/dev/null | jq -r '.tag_name // empty | sub("^v"; "")' 2>/dev/null || true)
 if [ -z "$latest_version" ]; then
-  echo "[ERROR] 无法获取 sing-box 最新版本,将下载v1.13.14"
-  export latest_version=1.13.14
+  echo "[WARN] 无法获取 sing-box 最新版本（可能触发 GitHub API 限流），改用固定版本 v1.13.14"
+  latest_version=1.13.14
 fi
 echo "[INFO] 最新稳定版本: v${latest_version}"
 
