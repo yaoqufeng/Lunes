@@ -12,7 +12,7 @@ jobs:
     name: 执行保活
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       actions: write
     concurrency:
       group: lunes-keepalive
@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: 拉取仓库
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 设置 Python
         uses: actions/setup-python@v5
@@ -55,6 +57,18 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           PROXY_SERVER: ${{ env.PROXY_SERVER }}    # 由 setup_proxy.sh 写入格式:socks5://127.0.0.1:1080
         run: python scripts/Lunes-Keep.py
+
+      # 保活提交：每次运行都提交一次时间戳，让仓库保持活动，避免 GitHub
+      # 因 60 天无活动停用定时工作流。if: always() 保证即使保活失败也提交。
+      - name: 保活提交
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/last-run.txt
+          git add .github/last-run.txt
+          git diff --cached --quiet || git commit -m "chore: keepalive $(date -u +%Y-%m-%d)"
+          git push
 
 #      - name: 上传截图
 #        uses: actions/upload-artifact@v4
